@@ -12,22 +12,39 @@
   <div id="status" role="status" aria-live="polite"></div>
 
   <div id="controls">
-    <div id="mode-toggle">
-      <button id="btn-globe" class="active">Globe View</button>
-      <button id="btn-sky">Sky Map View</button>
+    <div class="panel-heading">
+      <span class="panel-kicker">LIVE EARTH</span>
+      <span class="panel-title">Orbital Console</span>
+    </div>
+    <div id="mode-toggle" class="segmented-control">
+      <button id="btn-globe" class="active">Globe</button>
+      <button id="btn-sky">Sky Map</button>
     </div>
     <div id="globe-controls">
-      <label><input type="checkbox" id="chk-satellites" checked /> Show Satellites</label>
-      <label><input type="checkbox" id="chk-weather" /> Show Weather</label>
-      <label><input type="checkbox" id="chk-stars" checked /> Show Stars</label>
-      <select id="sat-group" aria-label="Satellite group">
-        <option value="stations">Space Stations</option>
-        <option value="starlink">Starlink</option>
-        <option value="gps">GPS</option>
-        <option value="weather">Weather Sats</option>
-      </select>
-      <label>Find satellite <input id="sat-search" type="search" placeholder="ISS, STARLINK..." /></label>
-      <button id="btn-find-satellite" type="button">Find &amp; follow</button>
+      <section class="control-section">
+        <h2>Layers</h2>
+        <label><input type="checkbox" id="chk-satellites" checked /> Satellites</label>
+        <label><input type="checkbox" id="chk-weather" /> Cloud layer</label>
+        <label><input type="checkbox" id="chk-stars" checked /> Stars &amp; planets</label>
+      </section>
+      <section class="control-section">
+        <h2>Satellite search</h2>
+        <select id="sat-group" aria-label="Satellite group">
+          <option value="stations">Space Stations</option>
+          <option value="starlink">Starlink</option>
+          <option value="gps">GPS</option>
+          <option value="weather">Weather Sats</option>
+        </select>
+        <label class="search-field"><span>Find</span><input id="sat-search" type="search" placeholder="ISS, STARLINK..." /></label>
+        <button id="btn-find-satellite" type="button">Find &amp; follow</button>
+      </section>
+      <section class="control-section legend">
+        <h2>Map key</h2>
+        <span><i class="legend-dot satellite-dot"></i> Satellite</span>
+        <span><i class="legend-dot selected-dot"></i> Selected / orbit trail</span>
+        <span><i class="legend-dot planet-dot"></i> Planet or Moon</span>
+        <span><i class="legend-dot star-dot"></i> Catalog star</span>
+      </section>
     </div>
     <div id="sky-controls" style="display:none;">
       <button id="btn-my-location">Use My Location</button>
@@ -39,6 +56,7 @@
 
   <div id="readout"><span id="clock">--:--:-- UTC</span></div>
   <div id="info-card" style="display:none;">
+    <div class="info-card-label">OBJECT DETAILS</div>
     <button id="info-card-close" aria-label="Close information card">×</button>
     <div id="info-card-content"></div>
   </div>
