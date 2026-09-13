@@ -9,6 +9,8 @@ const GROUP_URLS = {
   weather: 'https://celestrak.org/NORAD/elements/gp.php?GROUP=weather&FORMAT=tle'
 };
 
+const SATELLITE_ICON_URL = '/assets/icons/fa-satellite.svg';
+
 export class SatelliteEngine {
   constructor(scene) { this.satellites = []; this.group = new THREE.Group(); scene.add(this.group); }
 
@@ -24,7 +26,7 @@ export class SatelliteEngine {
       if (!line1.startsWith('1 ') || !line2.startsWith('2 ')) continue;
       const marker = new THREE.Mesh(markerGeo, markerMat);
       this.group.add(marker);
-      this.satellites.push({ name, satrec: satellite.twoline2satrec(line1, line2), marker });
+      this.satellites.push({ name, satrec: satellite.twoline2satrec(line1, line2), marker, iconUrl: SATELLITE_ICON_URL });
     }
   }
 

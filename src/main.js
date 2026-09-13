@@ -50,6 +50,7 @@ async function init() {
     skyMap.loadConstellations().catch((error) => console.warn(error))
   ];
   await Promise.all(jobs);
+  if (starEngine.starsData) earth.setStarCatalog(starEngine.starsData);
   try { setLocationFromInputs(); } catch (error) { console.warn(error); }
   new InteractionEngine(camera, renderer, satEngine, starEngine, skyMap);
 }
@@ -115,7 +116,7 @@ function animate() {
   document.getElementById('clock').textContent = `${now.toISOString().slice(11, 19)} UTC`;
   if (mode === 'globe') {
     earth.update(now);
-    if (Date.now() - lastSatUpdate > 2000) { satEngine.update(now); lastSatUpdate = Date.now(); }
+    if (Date.now() - lastSatUpdate >= 1000) { satEngine.update(now); lastSatUpdate = Date.now(); }
     earth.updateSatellites(satEngine.satellites);
   } else skyMap.update(now);
   controls.update();
