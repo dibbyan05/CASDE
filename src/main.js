@@ -57,7 +57,22 @@ async function init() {
 
 document.getElementById('btn-globe').onclick = () => setMode('globe');
 document.getElementById('btn-sky').onclick = () => setMode('sky');
-document.getElementById('sat-group').onchange = (event) => satEngine.loadGroup(event.target.value).catch((error) => { console.warn(error); setStatus('Satellite data unavailable.'); });
+document.getElementById('sat-group').onchange = (event) => {
+  earth.clearSatelliteFocus();
+  satEngine.loadGroup(event.target.value).catch((error) => { console.warn(error); setStatus('Satellite data unavailable.'); });
+};
+function findSatellite() {
+  const query = document.getElementById('sat-search').value.trim().toLowerCase();
+  if (!query) return setStatus('Enter a satellite name to search.');
+  const match = satEngine.satellites.find((satellite) => satellite.name.toLowerCase().includes(query));
+  if (!match) return setStatus(`No loaded satellite matches “${query}”. Choose a group, then try again.`);
+  earth.focusSatellite(match);
+  setStatus(`Following ${match.name}. Orbit trail shows the next 90 minutes.`);
+}
+document.getElementById('btn-find-satellite').onclick = findSatellite;
+document.getElementById('sat-search').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') findSatellite();
+});
 document.getElementById('chk-satellites').onchange = (event) => {
   satEngine.group.visible = event.target.checked;
   earth.setSatelliteVisible(event.target.checked);

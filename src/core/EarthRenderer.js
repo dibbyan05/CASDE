@@ -30,10 +30,35 @@ export class EarthRenderer {
     this.clouds = { get visible() { return cloudLayer.show; }, set visible(value) { cloudLayer.show = Boolean(value); } };
     this.satEntities = new Map();
     this.satellitesVisible = true;
+    this.focusedSatellite = null;
+    this.orbitTrail = null;
     this.starPoints = new Cesium.PointPrimitiveCollection();
     this.viewer.scene.primitives.add(this.starPoints);
     this.starCatalog = [];
     this.lastStarUpdate = 0;
+    this.solarSystemPoints = new Cesium.PointPrimitiveCollection();
+    this.viewer.scene.primitives.add(this.solarSystemPoints);
+    this.solarSystemBodies = [
+      { name: 'Moon', color: Cesium.Color.LIGHTGRAY, size: 9 },
+      { name: 'Mercury', color: Cesium.Color.GRAY, size: 5 },
+      { name: 'Venus', color: Cesium.Color.SANDYBROWN, size: 7 },
+      { name: 'Mars', color: Cesium.Color.ORANGERED, size: 6 },
+      { name: 'Jupiter', color: Cesium.Color.ORANGE, size: 10 },
+      { name: 'Saturn', color: Cesium.Color.KHAKI, size: 9 },
+      { name: 'Uranus', color: Cesium.Color.LIGHTCYAN, size: 6 },
+      { name: 'Neptune', color: Cesium.Color.ROYALBLUE, size: 6 },
+      { name: 'Pluto', color: Cesium.Color.LIGHTSLATEGRAY, size: 4 }
+    ];
+    this.solarSystemBodies.forEach((body) => {
+      body.point = this.solarSystemPoints.add({
+        position: Cesium.Cartesian3.ZERO,
+        pixelSize: body.size,
+        color: body.color,
+        outlineColor: Cesium.Color.BLACK,
+        outlineWidth: 1,
+        id: { celestialBody: body }
+      });
+    });
     this.selectedSatellite = null;
     this.lastInfoRefresh = 0;
 
@@ -43,6 +68,7 @@ export class EarthRenderer {
       const satellite = picked?.satellite;
       if (satellite) this.showSatelliteInfo(satellite);
       if (picked?.star) this.showStarInfo(picked.star);
+      if (picked?.celestialBody) this.showCelestialBodyInfo(picked.celestialBody);
     }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
     document.getElementById('info-card-close').addEventListener('click', () => { this.selectedSatellite = null; });
   }
@@ -51,6 +77,7 @@ export class EarthRenderer {
     this.viewer.clock.currentTime = window.Cesium.JulianDate.fromDate(date);
     // HYG positions are equatorial coordinates; rotate them by sidereal time.
     if (this.starCatalog.length && Date.now() - this.lastStarUpdate >= 1000) this.updateStarPositions(date);
+    if (window.Astronomy) this.updateSolarSystemBodies(date);
   }
 
   // Places the catalog on a distant celestial sphere so stars surround the globe.
@@ -91,6 +118,26 @@ export class EarthRenderer {
     this.lastStarUpdate = Date.now();
   }
 
+  updateSolarSystemBodies(date) {
+    const Astronomy = window.Astronomy;
+    const radius = 250000000;
+    const julianDate = date.getTime() / 86400000 + 2440587.5;
+    const daysSinceJ2000 = julianDate - 2451545.0;
+    const gmstRadians = ((280.46061837 + 360.98564736629 * daysSinceJ2000) % 360 + 360) % 360 * Math.PI / 180;
+    this.solarSystemBodies.forEach((body) => {
+      const vector = Astronomy.GeoVector(Astronomy.Body[body.name], date, true);
+      const distanceAu = Math.hypot(vector.x, vector.y, vector.z);
+      const x = vector.x / distanceAu;
+      const y = vector.y / distanceAu;
+      body.distanceAu = distanceAu;
+      body.point.position = new window.Cesium.Cartesian3(
+        radius * (x * Math.cos(gmstRadians) + y * Math.sin(gmstRadians)),
+        radius * (-x * Math.sin(gmstRadians) + y * Math.cos(gmstRadians)),
+        radius * vector.z / distanceAu
+      );
+    });
+  }
+
   updateSatellites(satellites) {
     const Cesium = window.Cesium;
     const active = new Set();
@@ -128,15 +175,87 @@ export class EarthRenderer {
 
   showSatelliteInfo(satellite) {
     this.selectedSatellite = satellite;
+    this.highlightSatellite(satellite);
     this.renderSatelliteInfo(satellite);
     this.lastInfoRefresh = Date.now();
     document.getElementById('info-card').style.display = 'block';
+  }
+
+  focusSatellite(satellite) {
+    if (!Number.isFinite(satellite.latitude) || !Number.isFinite(satellite.longitude)) return;
+    this.showSatelliteInfo(satellite);
+    this.buildOrbitTrail(satellite);
+    this.viewer.camera.flyTo({
+      destination: window.Cesium.Cartesian3.fromDegrees(
+        satellite.longitude,
+        satellite.latitude,
+        satellite.altitudeKm * 1000 + 3500000
+      ),
+      duration: 1.2
+    });
+  }
+
+  highlightSatellite(satellite) {
+    if (this.focusedSatellite && this.satEntities.get(this.focusedSatellite)?.billboard) {
+      const previousBillboard = this.satEntities.get(this.focusedSatellite).billboard;
+      previousBillboard.scale = 1;
+      previousBillboard.color = window.Cesium.Color.WHITE;
+    }
+    this.focusedSatellite = satellite;
+    const entity = this.satEntities.get(satellite);
+    if (entity?.billboard) {
+      entity.billboard.scale = 1.8;
+      entity.billboard.color = window.Cesium.Color.CYAN;
+    }
+  }
+
+  buildOrbitTrail(satellite) {
+    const Cesium = window.Cesium;
+    if (this.orbitTrail) this.viewer.entities.remove(this.orbitTrail);
+    const positions = [];
+    const start = new Date();
+    for (let minutes = 0; minutes <= 90; minutes += 5) {
+      const date = new Date(start.getTime() + minutes * 60000);
+      const position = window.satellite.propagate(satellite.satrec, date).position;
+      if (!position) continue;
+      const geo = window.satellite.eciToGeodetic(position, window.satellite.gstime(date));
+      positions.push(Cesium.Cartesian3.fromDegrees(
+        window.satellite.degreesLong(geo.longitude),
+        window.satellite.degreesLat(geo.latitude),
+        geo.height * 1000
+      ));
+    }
+    this.orbitTrail = this.viewer.entities.add({
+      polyline: {
+        positions,
+        width: 2,
+        material: new Cesium.PolylineGlowMaterialProperty({
+          color: Cesium.Color.CYAN,
+          glowPower: 0.2
+        })
+      }
+    });
+  }
+
+  clearSatelliteFocus() {
+    if (this.orbitTrail) this.viewer.entities.remove(this.orbitTrail);
+    this.orbitTrail = null;
+    this.focusedSatellite = null;
   }
 
   showStarInfo(star) {
     this.selectedSatellite = null;
     const visibility = star.mag < 1 ? 'very bright' : star.mag < 4 ? 'visible to the naked eye' : 'faint';
     document.getElementById('info-card-content').innerHTML = `<h3>${star.name || 'Unnamed star'}</h3><p>Type: Star</p><p>Magnitude: ${star.mag.toFixed(2)} (${visibility})</p><p>Right ascension: ${star.ra.toFixed(2)}h</p><p>Declination: ${star.dec.toFixed(2)}°</p>`;
+    document.getElementById('info-card').style.display = 'block';
+  }
+
+  showCelestialBodyInfo(body) {
+    this.selectedSatellite = null;
+    const distance = body.distanceAu?.toFixed(4) ?? '—';
+    document.getElementById('info-card-content').innerHTML =
+      '<h3>' + body.name + '</h3><p>Type: Solar-system body</p><p>Distance from Earth: ' +
+      distance + ' AU</p><p>Position: live ephemeris</p>';
     document.getElementById('info-card').style.display = 'block';
   }
 
@@ -148,6 +267,10 @@ export class EarthRenderer {
     this.satellitesVisible = Boolean(visible);
     this.satEntities.forEach((entity) => { entity.show = this.satellitesVisible; });
   }
-  setStarsVisible(visible) { if (this.starPoints) this.starPoints.show = Boolean(visible); }
+  setStarsVisible(visible) {
+    const show = Boolean(visible);
+    if (this.starPoints) this.starPoints.show = show;
+    if (this.solarSystemPoints) this.solarSystemPoints.show = show;
+  }
   setVisible(visible) { this.container.style.display = visible ? 'block' : 'none'; }
 }
