@@ -1,0 +1,14 @@
+{
+  "name": "earth-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare:stars": "node scripts/prepare-stars.js",
+    "prepare:constellations": "node scripts/prepare-constellations.js",
+    "serve": "npx serve ."
+  },
+  "devDependencies": {
+    "serve": "^14.2.4"
+  }
+}

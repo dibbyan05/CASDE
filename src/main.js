@@ -1,0 +1,131 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TimeEngine } from './core/TimeEngine.js';
+import { EarthRenderer } from './core/EarthRenderer.js';
+import { SatelliteEngine } from './core/SatelliteEngine.js';
+import { WeatherEngine } from './core/WeatherEngine.js';
+import { StarEngine } from './core/StarEngine.js';
+import { SkyMapEngine } from './core/SkyMapEngine.js';
+import { InteractionEngine } from './core/InteractionEngine.js';
+
+const container = document.getElementById('app');
+const status = document.getElementById('status');
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
+camera.position.set(0, 0, 15);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+container.appendChild(renderer.domElement);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enablePan = false;
+
+const timeEngine = new TimeEngine();
+const earth = new EarthRenderer(scene, timeEngine);
+const satEngine = new SatelliteEngine(scene);
+const weatherEngine = new WeatherEngine();
+const starEngine = new StarEngine(scene);
+const skyMap = new SkyMapEngine(scene);
+let mode = 'globe';
+let lastSatUpdate = 0;
+
+function setStatus(message = '') { status.textContent = message; }
+function setLocationFromInputs() {
+  const lat = Number.parseFloat(document.getElementById('input-lat').value);
+  const lon = Number.parseFloat(document.getElementById('input-lon').value);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+    setStatus('Enter latitude −90…90 and longitude −180…180.');
+    return;
+  }
+  skyMap.setLocation(lat, lon);
+  setStatus('');
+}
+
+async function init() {
+  if (!window.satellite || !window.Astronomy) setStatus('External library failed to load — check network or an ad blocker.');
+  const jobs = [
+    starEngine.loadStars().catch((error) => { console.warn(error); setStatus('Star catalog unavailable; continuing without stars.'); }),
+    satEngine.loadGroup('stations').catch((error) => { console.warn(error); setStatus('Satellite data unavailable; continuing without markers.'); }),
+    skyMap.loadStars().catch((error) => console.warn(error)),
+    skyMap.loadConstellations().catch((error) => console.warn(error))
+  ];
+  await Promise.all(jobs);
+  try { setLocationFromInputs(); } catch (error) { console.warn(error); }
+  new InteractionEngine(camera, renderer, satEngine, starEngine, skyMap);
+}
+
+document.getElementById('btn-globe').onclick = () => setMode('globe');
+document.getElementById('btn-sky').onclick = () => setMode('sky');
+document.getElementById('sat-group').onchange = (event) => satEngine.loadGroup(event.target.value).catch((error) => { console.warn(error); setStatus('Satellite data unavailable.'); });
+document.getElementById('chk-satellites').onchange = (event) => {
+  satEngine.group.visible = event.target.checked;
+  earth.setSatelliteVisible(event.target.checked);
+};
+document.getElementById('chk-stars').onchange = (event) => {
+  if (starEngine.points) starEngine.points.visible = event.target.checked;
+  earth.setStarsVisible(event.target.checked);
+};
+document.getElementById('chk-constellations').onchange = (event) => { skyMap.showConstellations = event.target.checked; skyMap.lastUpdate = 0; };
+document.getElementById('chk-weather').onchange = async (event) => {
+  earth.clouds.visible = event.target.checked;
+  if (!event.target.checked) return;
+  try {
+    const weather = await weatherEngine.getWeatherAt(Number.parseFloat(document.getElementById('input-lat').value), Number.parseFloat(document.getElementById('input-lon').value));
+    setStatus(`Weather: ${weather.temperature_2m}°C, ${weather.cloud_cover}% cloud`);
+  } catch (error) { console.warn(error); setStatus('Weather data unavailable.'); }
+};
+document.getElementById('btn-my-location').onclick = () => navigator.geolocation.getCurrentPosition(
+  (position) => {
+    document.getElementById('input-lat').value = position.coords.latitude.toFixed(2);
+    document.getElementById('input-lon').value = position.coords.longitude.toFixed(2);
+    setLocationFromInputs();
+  },
+  () => { setStatus('Location access denied — enter coordinates manually.'); }
+);
+['input-lat', 'input-lon'].forEach((id) => document.getElementById(id).addEventListener('change', () => {
+  try { setLocationFromInputs(); } catch (error) { console.warn(error); }
+}));
+
+function setMode(newMode) {
+  mode = newMode;
+  const globe = mode === 'globe';
+  document.getElementById('globe-controls').style.display = globe ? 'flex' : 'none';
+  document.getElementById('sky-controls').style.display = globe ? 'none' : 'flex';
+  document.getElementById('btn-globe').classList.toggle('active', globe);
+  document.getElementById('btn-sky').classList.toggle('active', !globe);
+  earth.setVisible(globe);
+  renderer.domElement.style.display = globe ? 'none' : 'block';
+  earth.clouds.visible = globe && document.getElementById('chk-weather').checked;
+  satEngine.group.visible = globe && document.getElementById('chk-satellites').checked;
+  earth.setSatelliteVisible(globe && document.getElementById('chk-satellites').checked);
+  if (starEngine.points) starEngine.points.visible = globe && document.getElementById('chk-stars').checked;
+  earth.setStarsVisible(document.getElementById('chk-stars').checked);
+  skyMap.group.visible = !globe;
+  controls.minDistance = globe ? 5.5 : 0.1;
+  controls.maxDistance = globe ? 100 : 0.1;
+  camera.position.set(0, 0, globe ? 15 : 0.1);
+  controls.target.set(0, 0, 0);
+  controls.update();
+  skyMap.lastUpdate = 0;
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const now = timeEngine.getUTC();
+  document.getElementById('clock').textContent = `${now.toISOString().slice(11, 19)} UTC`;
+  if (mode === 'globe') {
+    earth.update(now);
+    if (Date.now() - lastSatUpdate > 2000) { satEngine.update(now); lastSatUpdate = Date.now(); }
+    earth.updateSatellites(satEngine.satellites);
+  } else skyMap.update(now);
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+init().finally(animate);
