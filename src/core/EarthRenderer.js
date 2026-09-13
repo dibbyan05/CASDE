@@ -32,40 +32,63 @@ export class EarthRenderer {
     this.satellitesVisible = true;
     this.starPoints = new Cesium.PointPrimitiveCollection();
     this.viewer.scene.primitives.add(this.starPoints);
+    this.starCatalog = [];
+    this.lastStarUpdate = 0;
     this.selectedSatellite = null;
     this.lastInfoRefresh = 0;
 
     const handler = new Cesium.ScreenSpaceEventHandler(this.viewer.scene.canvas);
     handler.setInputAction((click) => {
-      const satellite = this.viewer.scene.pick(click.position)?.id?.satellite;
+      const picked = this.viewer.scene.pick(click.position)?.id;
+      const satellite = picked?.satellite;
       if (satellite) this.showSatelliteInfo(satellite);
+      if (picked?.star) this.showStarInfo(picked.star);
     }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
     document.getElementById('info-card-close').addEventListener('click', () => { this.selectedSatellite = null; });
   }
 
-  update(date) { this.viewer.clock.currentTime = window.Cesium.JulianDate.fromDate(date); }
+  update(date) {
+    this.viewer.clock.currentTime = window.Cesium.JulianDate.fromDate(date);
+    // HYG positions are equatorial coordinates; rotate them by sidereal time.
+    if (this.starCatalog.length && Date.now() - this.lastStarUpdate >= 1000) this.updateStarPositions(date);
+  }
 
   // Places the catalog on a distant celestial sphere so stars surround the globe.
   setStarCatalog(stars) {
     const Cesium = window.Cesium;
     const radius = 250000000;
     this.starPoints.removeAll();
+    this.starCatalog = [];
     stars.forEach((star) => {
       if (!Number.isFinite(star.ra) || !Number.isFinite(star.dec) || !Number.isFinite(star.mag)) return;
-      const rightAscension = star.ra / 24 * Math.PI * 2;
-      const declination = star.dec * Math.PI / 180;
-      const x = radius * Math.cos(declination) * Math.cos(rightAscension);
-      const y = radius * Math.cos(declination) * Math.sin(rightAscension);
-      const z = radius * Math.sin(declination);
       const brightness = Math.max(0.35, Math.min(1, 1 - (star.mag - 1) * 0.12));
-      this.starPoints.add({
-        position: new Cesium.Cartesian3(x, y, z),
+      const point = this.starPoints.add({
+        position: Cesium.Cartesian3.ZERO,
         pixelSize: Math.max(1, 4 - star.mag * 0.45),
-        color: new Cesium.Color(1, 1, 1, brightness)
+        color: new Cesium.Color(1, 1, 1, brightness),
+        id: { star }
       });
+      this.starCatalog.push({ point, ra: star.ra, dec: star.dec, radius });
     });
     this.starPoints.show = true;
     this.viewer.scene.skyBox.show = false;
+    this.updateStarPositions(new Date());
+  }
+
+  updateStarPositions(date) {
+    const julianDate = date.getTime() / 86400000 + 2440587.5;
+    const daysSinceJ2000 = julianDate - 2451545.0;
+    const gmstRadians = ((280.46061837 + 360.98564736629 * daysSinceJ2000) % 360 + 360) % 360 * Math.PI / 180;
+    this.starCatalog.forEach((star) => {
+      const hourAngle = star.ra / 24 * Math.PI * 2 - gmstRadians;
+      const declination = star.dec * Math.PI / 180;
+      star.point.position = new window.Cesium.Cartesian3(
+        star.radius * Math.cos(declination) * Math.cos(hourAngle),
+        star.radius * Math.cos(declination) * Math.sin(hourAngle),
+        star.radius * Math.sin(declination)
+      );
+    });
+    this.lastStarUpdate = Date.now();
   }
 
   updateSatellites(satellites) {
@@ -107,6 +130,13 @@ export class EarthRenderer {
     this.selectedSatellite = satellite;
     this.renderSatelliteInfo(satellite);
     this.lastInfoRefresh = Date.now();
+    document.getElementById('info-card').style.display = 'block';
+  }
+
+  showStarInfo(star) {
+    this.selectedSatellite = null;
+    const visibility = star.mag < 1 ? 'very bright' : star.mag < 4 ? 'visible to the naked eye' : 'faint';
+    document.getElementById('info-card-content').innerHTML = `<h3>${star.name || 'Unnamed star'}</h3><p>Type: Star</p><p>Magnitude: ${star.mag.toFixed(2)} (${visibility})</p><p>Right ascension: ${star.ra.toFixed(2)}h</p><p>Declination: ${star.dec.toFixed(2)}°</p>`;
     document.getElementById('info-card').style.display = 'block';
   }
 
