@@ -8,7 +8,7 @@ const GROUP_URLS = {
   gps: 'https://celestrak.org/NORAD/elements/gp.php?GROUP=gps-ops&FORMAT=tle',
   weather: 'https://celestrak.org/NORAD/elements/gp.php?GROUP=weather&FORMAT=tle'
 };
-const STARLINK_FALLBACK_URL = 'https://tle.ivanstanojevic.me/api/tle/?search=STARLINK';
+const STARLINK_FALLBACK_URL = 'https://tle.ivanstanojevic.me/api/tle/?search=STARLINK&page=1';
 
 const SATELLITE_ICON_URL = '/assets/icons/fa-satellite.svg';
 const SATELLITE_CARD_IMAGES = {
@@ -30,9 +30,17 @@ export class SatelliteEngine {
       });
     } catch (error) {
       if (groupName !== 'starlink') throw error;
-      raw = await cachedFetch('tle_starlink_fallback', STARLINK_FALLBACK_URL, 'tle', async (response) => {
+      raw = await cachedFetch('tle_starlink_fallback_v2', STARLINK_FALLBACK_URL, 'tle', async (response) => {
         const payload = await response.json();
-        return payload.member.map(({ name, line1, line2 }) => `${name}\n${line1}\n${line2}`).join('\n');
+        const pages = await Promise.all([2, 3].map(async (page) => {
+          const pageResponse = await fetch(`https://tle.ivanstanojevic.me/api/tle/?search=STARLINK&page=${page}`);
+          if (!pageResponse.ok) throw new Error(`HTTP ${pageResponse.status}`);
+          return pageResponse.json();
+        }));
+        return [payload, ...pages]
+          .flatMap((pageData) => pageData.member)
+          .map(({ name, line1, line2 }) => `${name}\n${line1}\n${line2}`)
+          .join('\n');
       });
     }
     const lines = raw.trim().split(/\r?\n/);
