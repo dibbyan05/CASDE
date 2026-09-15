@@ -51,6 +51,7 @@ const PLANET_INFO = {
     ['Notable features', 'Windiest planet (up to 2,100 km/h); ice giant; retrograde Triton']
   ]
 };
+const MOON_VIEW_DISTANCE = 9000000;
 
 export class EarthRenderer {
   constructor(scene, timeEngine) {
@@ -130,6 +131,7 @@ export class EarthRenderer {
     });
     this.selectedSatellite = null;
     this.lastInfoRefresh = 0;
+    this.transitionTimer = null;
 
     const handler = new Cesium.ScreenSpaceEventHandler(this.viewer.scene.canvas);
     handler.setInputAction((click) => {
@@ -336,10 +338,11 @@ export class EarthRenderer {
       geocoder: false, homeButton: false, infoBox: false, navigationHelpButton: false,
       sceneModePicker: false, selectionIndicator: false, timeline: false, shouldAnimate: true
     });
+    this.moonViewer.scene.screenSpaceCameraController.enableZoom = false;
     this.moonViewer.scene.skyBox.show = true;
     this.moonViewer.scene.moon.show = false;
     this.moonViewer.camera.setView({
-      destination: new Cesium.Cartesian3(0, -7000000, 0),
+      destination: new Cesium.Cartesian3(0, -MOON_VIEW_DISTANCE, 0),
       orientation: { heading: 0, pitch: -Cesium.Math.PI_OVER_TWO, roll: 0 }
     });
     this.earthFromMoon = this.moonViewer.entities.add({
@@ -398,52 +401,62 @@ export class EarthRenderer {
 
   goToMoon() {
     const Cesium = window.Cesium;
+    const duration = 2.4;
+    const easingFunction = Cesium.EasingFunction.QUADRATIC_IN_OUT;
     this.showMoonViewInfo();
+    window.clearTimeout(this.transitionTimer);
     this.viewer.camera.cancelFlight();
     this.moonViewer.camera.cancelFlight();
     this.container.classList.add('planet-transition-out');
     this.moonContainer.style.display = 'block';
     this.viewer.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(0, 15, 85000000),
+      destination: Cesium.Cartesian3.fromDegrees(0, 15, 120000000),
       orientation: { heading: 0, pitch: -Cesium.Math.PI_OVER_TWO, roll: 0 },
-      duration: 1.8
+      duration,
+      easingFunction
     });
     this.moonViewer.camera.setView({
-      destination: new Cesium.Cartesian3(0, -18000000, 0),
+      destination: new Cesium.Cartesian3(0, -28000000, 0),
       orientation: { heading: 0, pitch: -Cesium.Math.PI_OVER_TWO, roll: 0 }
     });
     requestAnimationFrame(() => this.moonContainer.classList.add('is-active'));
     this.moonViewer.camera.flyTo({
-      destination: new Cesium.Cartesian3(0, -5200000, 0),
+      destination: new Cesium.Cartesian3(0, -MOON_VIEW_DISTANCE, 0),
       orientation: { heading: 0, pitch: -Cesium.Math.PI_OVER_TWO, roll: 0 },
-      duration: 1.8
+      duration,
+      easingFunction
     });
-    window.setTimeout(() => { this.container.style.display = 'none'; }, 1800);
+    this.transitionTimer = window.setTimeout(() => { this.container.style.display = 'none'; }, duration * 1000);
   }
 
   returnToEarth() {
     const Cesium = window.Cesium;
+    const duration = 2.4;
+    const easingFunction = Cesium.EasingFunction.QUADRATIC_IN_OUT;
     document.getElementById('info-card').style.display = 'none';
     document.getElementById('info-card-content').replaceChildren();
+    window.clearTimeout(this.transitionTimer);
     this.viewer.camera.cancelFlight();
     this.moonViewer.camera.cancelFlight();
     this.container.style.display = 'block';
     this.container.classList.add('planet-transition-in');
     this.moonContainer.classList.remove('is-active');
     this.moonViewer.camera.flyTo({
-      destination: new Cesium.Cartesian3(0, -18000000, 0),
+      destination: new Cesium.Cartesian3(0, -28000000, 0),
       orientation: { heading: 0, pitch: -Cesium.Math.PI_OVER_TWO, roll: 0 },
-      duration: 1.8
+      duration,
+      easingFunction
     });
     this.viewer.camera.flyTo({
       destination: Cesium.Cartesian3.fromDegrees(0, 15, 25000000),
       orientation: { heading: 0, pitch: -Cesium.Math.PI_OVER_TWO, roll: 0 },
-      duration: 1.8
+      duration,
+      easingFunction
     });
-    window.setTimeout(() => {
+    this.transitionTimer = window.setTimeout(() => {
       this.moonContainer.style.display = 'none';
       this.container.classList.remove('planet-transition-out', 'planet-transition-in');
-    }, 1800);
+    }, duration * 1000);
   }
 
   focusCelestialBody(body) {
