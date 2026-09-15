@@ -75,17 +75,6 @@ export class EarthRenderer {
     // Occlude satellite billboards when they are on the far side of the globe.
     this.viewer.scene.globe.depthTestAgainstTerrain = true;
     this.viewer.camera.setView({ destination: Cesium.Cartesian3.fromDegrees(0, 15, 25000000) });
-    this.terminator = this.viewer.entities.add({
-      polyline: {
-        positions: [],
-        width: 2,
-        material: new Cesium.PolylineGlowMaterialProperty({
-          color: Cesium.Color.CYAN.withAlpha(0.7),
-          glowPower: 0.12
-        })
-      }
-    });
-
     const cloudLayer = new Cesium.ImageryLayer(new Cesium.SingleTileImageryProvider({
       url: '/assets/textures/earth_clouds.png', rectangle: Cesium.Rectangle.MAX_VALUE
     }), { alpha: 0.35, show: false });
@@ -156,7 +145,6 @@ export class EarthRenderer {
     if (this.starCatalog.length && Date.now() - this.lastStarUpdate >= 1000) this.updateStarPositions(date);
     if (window.Astronomy) {
       this.updateSolarSystemBodies(date);
-      if (Date.now() - (this.lastTerminatorUpdate || 0) >= 1000) this.updateTerminator(date);
     }
   }
 
@@ -217,37 +205,6 @@ export class EarthRenderer {
       );
       body.label.position = body.point.position;
     });
-  }
-
-  updateTerminator(date) {
-    const Astronomy = window.Astronomy;
-    const Cesium = window.Cesium;
-    const sun = Astronomy.GeoVector(Astronomy.Body.Sun, date, true);
-    const distance = Math.hypot(sun.x, sun.y, sun.z);
-    const julianDate = date.getTime() / 86400000 + 2440587.5;
-    const daysSinceJ2000 = julianDate - 2451545.0;
-    const gmstRadians = ((280.46061837 + 360.98564736629 * daysSinceJ2000) % 360 + 360) % 360 * Math.PI / 180;
-    const sunEcef = new Cesium.Cartesian3(
-      (sun.x * Math.cos(gmstRadians) + sun.y * Math.sin(gmstRadians)) / distance,
-      (-sun.x * Math.sin(gmstRadians) + sun.y * Math.cos(gmstRadians)) / distance,
-      sun.z / distance
-    );
-    const reference = Math.abs(sunEcef.z) > 0.9 ? Cesium.Cartesian3.UNIT_X : Cesium.Cartesian3.UNIT_Z;
-    const u = Cesium.Cartesian3.normalize(Cesium.Cartesian3.cross(sunEcef, reference, new Cesium.Cartesian3()), new Cesium.Cartesian3());
-    const v = Cesium.Cartesian3.normalize(Cesium.Cartesian3.cross(sunEcef, u, new Cesium.Cartesian3()), new Cesium.Cartesian3());
-    const positions = [];
-    for (let step = 0; step <= 180; step += 1) {
-      const angle = step / 180 * Math.PI * 2;
-      const point = Cesium.Cartesian3.add(
-        Cesium.Cartesian3.multiplyByScalar(u, Math.cos(angle), new Cesium.Cartesian3()),
-        Cesium.Cartesian3.multiplyByScalar(v, Math.sin(angle), new Cesium.Cartesian3()),
-        new Cesium.Cartesian3()
-      );
-      const cartographic = Cesium.Cartographic.fromCartesian(point);
-      positions.push(Cesium.Cartesian3.fromRadians(cartographic.longitude, cartographic.latitude, 18000));
-    }
-    this.terminator.polyline.positions = positions;
-    this.lastTerminatorUpdate = Date.now();
   }
 
   updateSatellites(satellites) {
