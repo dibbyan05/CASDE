@@ -11,7 +11,10 @@
   <div id="app"></div>
   <div id="status" role="status" aria-live="polite"></div>
 
-  <div id="controls">
+  <button id="controls-toggle" class="icon-button" type="button" aria-label="Open controls" aria-controls="controls" aria-expanded="false">
+    <span aria-hidden="true">☰</span>
+  </button>
+  <div id="controls" class="is-collapsed">
     <div class="panel-heading">
       <span class="panel-kicker">LIVE EARTH</span>
       <span class="panel-title">Orbital Console</span>
@@ -21,36 +24,61 @@
       <button id="btn-sky">Sky Map</button>
     </div>
     <div id="globe-controls">
-      <section class="control-section">
-        <h2>Layers</h2>
-        <label><input type="checkbox" id="chk-satellites" checked /> Satellites</label>
-        <label><input type="checkbox" id="chk-weather" /> Cloud layer</label>
-        <label><input type="checkbox" id="chk-stars" checked /> Stars &amp; planets</label>
+      <section class="control-section collapsible">
+        <button class="section-toggle" type="button" aria-expanded="false" aria-controls="layers-section">
+          <span>Layers</span><span class="chevron" aria-hidden="true"></span>
+        </button>
+        <div id="layers-section" class="section-content" hidden>
+          <div class="layer-row">
+            <label><input type="checkbox" id="chk-satellites" checked /> Satellites</label>
+            <button class="subsection-toggle" type="button" aria-label="Satellite options" aria-expanded="false" aria-controls="satellite-section"><span class="chevron" aria-hidden="true"></span></button>
+          </div>
+          <div id="satellite-section" class="subsection-content" hidden>
+            <label class="field-label" for="sat-group">Satellite group</label>
+            <select id="sat-group" aria-label="Satellite group">
+              <option value="stations">Space Stations</option>
+              <option value="starlink">Starlink</option>
+              <option value="gps">GPS</option>
+              <option value="weather">Weather Sats</option>
+            </select>
+            <label class="search-field"><span>Find</span><input id="sat-search" type="search" placeholder="ISS, STARLINK..." /></label>
+            <button id="btn-find-satellite" type="button">Find &amp; follow</button>
+            <button id="btn-stop-satellite-follow" class="secondary-button" type="button">Stop following</button>
+          </div>
+          <label><input type="checkbox" id="chk-weather" /> Cloud layer</label>
+          <label><input type="checkbox" id="chk-stars" checked /> Stars &amp; planets</label>
+        </div>
       </section>
-      <section class="control-section">
-        <h2>Satellite search</h2>
-        <select id="sat-group" aria-label="Satellite group">
-          <option value="stations">Space Stations</option>
-          <option value="starlink">Starlink</option>
-          <option value="gps">GPS</option>
-          <option value="weather">Weather Sats</option>
-        </select>
-        <label class="search-field"><span>Find</span><input id="sat-search" type="search" placeholder="ISS, STARLINK..." /></label>
-        <button id="btn-find-satellite" type="button">Find &amp; follow</button>
-      </section>
-      <section class="control-section legend">
-        <h2>Map key</h2>
-        <span><i class="legend-dot satellite-dot"></i> Satellite</span>
-        <span><i class="legend-dot selected-dot"></i> Selected / orbit trail</span>
-        <span><i class="legend-dot planet-dot"></i> Planet or Moon</span>
-        <span><i class="legend-dot star-dot"></i> Catalog star</span>
+      <section class="control-section celestial-search collapsible">
+        <button class="section-toggle" type="button" aria-expanded="false" aria-controls="celestial-section">
+          <span>Find a star or planet</span><span class="chevron" aria-hidden="true"></span>
+        </button>
+        <div id="celestial-section" class="section-content" hidden>
+        <label class="search-field"><span>Find</span><input id="celestial-search" type="search" placeholder="Sirius, Mars, Moon..." /></label>
+        <button id="btn-find-celestial" type="button">Find &amp; follow</button>
+        <button id="btn-stop-celestial-follow" class="secondary-button" type="button">Stop following</button>
+        </div>
       </section>
     </div>
     <div id="sky-controls" style="display:none;">
-      <button id="btn-my-location">Use My Location</button>
-      <label>Lat <input type="number" id="input-lat" value="0" min="-90" max="90" step="0.1" /></label>
-      <label>Lon <input type="number" id="input-lon" value="0" min="-180" max="180" step="0.1" /></label>
-      <label><input type="checkbox" id="chk-constellations" checked /> Constellation Lines</label>
+      <section class="control-section collapsible">
+        <button class="section-toggle" type="button" aria-expanded="false" aria-controls="location-section">
+          <span>Location</span><span class="chevron" aria-hidden="true"></span>
+        </button>
+        <div id="location-section" class="section-content" hidden>
+          <button id="btn-my-location">Use My Location</button>
+          <label>Lat <input type="number" id="input-lat" value="0" min="-90" max="90" step="0.1" /></label>
+          <label>Lon <input type="number" id="input-lon" value="0" min="-180" max="180" step="0.1" /></label>
+        </div>
+      </section>
+      <section class="control-section collapsible">
+        <button class="section-toggle" type="button" aria-expanded="false" aria-controls="sky-options-section">
+          <span>Sky options</span><span class="chevron" aria-hidden="true"></span>
+        </button>
+        <div id="sky-options-section" class="section-content" hidden>
+          <label><input type="checkbox" id="chk-constellations" checked /> Constellation Lines</label>
+        </div>
+      </section>
     </div>
   </div>
 

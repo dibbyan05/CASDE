@@ -309,7 +309,22 @@ export class EarthRenderer {
   clearSatelliteFocus() {
     if (this.orbitTrail) this.viewer.entities.remove(this.orbitTrail);
     this.orbitTrail = null;
+    const entity = this.focusedSatellite && this.satEntities.get(this.focusedSatellite);
+    if (entity?.billboard) {
+      entity.billboard.scale = 1;
+      entity.billboard.color = window.Cesium.Color.WHITE;
+    }
     this.focusedSatellite = null;
+  }
+
+  stopFollowing() {
+    this.clearSatelliteFocus();
+    this.selectedSatellite = null;
+    document.getElementById('info-card').style.display = 'none';
+    this.viewer.camera.flyTo({
+      destination: window.Cesium.Cartesian3.fromDegrees(0, 15, 25000000),
+      duration: 0.8
+    });
   }
 
   showStarInfo(star) {
@@ -328,6 +343,32 @@ export class EarthRenderer {
       distance + ' AU</p><p>Position: live ephemeris</p>' +
       (facts ? facts.map(([label, value]) => `<p>${label}: ${value}</p>`).join('') : '');
     document.getElementById('info-card').style.display = 'block';
+  }
+
+  focusCelestialBody(body) {
+    if (!body?.point?.position) return;
+    const Cesium = window.Cesium;
+    const camera = this.viewer.camera;
+    const direction = Cesium.Cartesian3.normalize(
+      Cesium.Cartesian3.subtract(body.point.position, camera.positionWC, new Cesium.Cartesian3()),
+      new Cesium.Cartesian3()
+    );
+    const referenceUp = Math.abs(direction.z) > 0.98 ? Cesium.Cartesian3.UNIT_Y : Cesium.Cartesian3.UNIT_Z;
+    const right = Cesium.Cartesian3.normalize(
+      Cesium.Cartesian3.cross(direction, referenceUp, new Cesium.Cartesian3()),
+      new Cesium.Cartesian3()
+    );
+    const up = Cesium.Cartesian3.normalize(
+      Cesium.Cartesian3.cross(right, direction, new Cesium.Cartesian3()),
+      new Cesium.Cartesian3()
+    );
+    this.showCelestialBodyInfo(body);
+    // Keep the globe in frame and rotate the viewer toward the body's live ephemeris position.
+    camera.flyTo({
+      destination: camera.positionWC,
+      orientation: { direction, up },
+      duration: 0.8
+    });
   }
 
   renderSatelliteInfo(satellite) {

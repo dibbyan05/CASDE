@@ -57,6 +57,24 @@ async function init() {
 
 document.getElementById('btn-globe').onclick = () => setMode('globe');
 document.getElementById('btn-sky').onclick = () => setMode('sky');
+const controlsPanel = document.getElementById('controls');
+const controlsToggle = document.getElementById('controls-toggle');
+controlsToggle.onclick = () => {
+  const collapsed = controlsPanel.classList.toggle('is-collapsed');
+  controlsToggle.setAttribute('aria-expanded', String(!collapsed));
+  controlsToggle.setAttribute('aria-label', collapsed ? 'Open controls' : 'Close controls');
+  controlsToggle.querySelector('span').textContent = collapsed ? '☰' : '×';
+};
+function bindDisclosure(toggle) {
+  toggle.addEventListener('click', () => {
+    const content = document.getElementById(toggle.getAttribute('aria-controls'));
+    if (!content) return;
+    const willOpen = content.hidden;
+    content.hidden = !willOpen;
+    toggle.setAttribute('aria-expanded', String(willOpen));
+  });
+}
+document.querySelectorAll('.section-toggle, .subsection-toggle').forEach(bindDisclosure);
 document.getElementById('sat-group').onchange = (event) => {
   earth.clearSatelliteFocus();
   satEngine.loadGroup(event.target.value).catch((error) => { console.warn(error); setStatus('Satellite data unavailable.'); });
@@ -70,8 +88,35 @@ function findSatellite() {
   setStatus(`Following ${match.name}. Orbit trail shows the next 90 minutes.`);
 }
 document.getElementById('btn-find-satellite').onclick = findSatellite;
+document.getElementById('btn-stop-satellite-follow').onclick = () => {
+  earth.stopFollowing();
+  setStatus('Stopped following satellite.');
+};
 document.getElementById('sat-search').addEventListener('keydown', (event) => {
   if (event.key === 'Enter') findSatellite();
+});
+function findCelestial() {
+  const query = document.getElementById('celestial-search').value.trim().toLowerCase();
+  if (!query) return setStatus('Enter a star or planet name to search.');
+  const body = earth.solarSystemBodies.find((item) => item.name.toLowerCase() === query);
+  if (body) {
+    earth.focusCelestialBody(body);
+    return setStatus(`Following ${body.name}.`);
+  }
+  const star = starEngine.starsData?.find((item) => item.name?.toLowerCase().includes(query));
+  if (star) {
+    earth.showStarInfo(star);
+    return setStatus(`Showing ${star.name}.`);
+  }
+  setStatus(`No star or planet named “${query}” was found.`);
+}
+document.getElementById('btn-find-celestial').onclick = findCelestial;
+document.getElementById('btn-stop-celestial-follow').onclick = () => {
+  earth.stopFollowing();
+  setStatus('Stopped following object.');
+};
+document.getElementById('celestial-search').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') findCelestial();
 });
 document.getElementById('chk-satellites').onchange = (event) => {
   satEngine.group.visible = event.target.checked;
