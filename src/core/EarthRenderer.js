@@ -224,11 +224,22 @@ export class EarthRenderer {
           billboard: {
             image: satellite.iconUrl,
             color: Cesium.Color.WHITE,
-            width: 24,
-            height: 24,
+            width: 32,
+            height: 32,
             verticalOrigin: Cesium.VerticalOrigin.CENTER
           },
-          label: { text: satellite.name, font: '12px monospace', fillColor: Cesium.Color.WHITE, showBackground: true, pixelOffset: new Cesium.Cartesian2(10, -10), scale: 0.7 }
+          label: {
+            text: satellite.name,
+            font: '14px monospace',
+            fillColor: Cesium.Color.WHITE,
+            outlineColor: Cesium.Color.BLACK,
+            outlineWidth: 2,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+            showBackground: true,
+            backgroundColor: Cesium.Color.fromAlpha(Cesium.Color.BLACK, 0.72),
+            pixelOffset: new Cesium.Cartesian2(16, -16),
+            scale: 1
+          }
         });
         entity.satellite = satellite;
         this.satEntities.set(satellite, entity);
