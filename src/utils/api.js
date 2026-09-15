@@ -2,9 +2,11 @@ const CACHE_TTL = { tle: 2 * 60 * 60 * 1000, weather: 10 * 60 * 1000, stars: 30 
 
 export async function cachedFetch(key, url, ttlKey, parser = (response) => response.text()) {
   const cached = localStorage.getItem(key);
+  let cachedData;
   if (cached) {
     try {
       const { timestamp, data } = JSON.parse(cached);
+      cachedData = data;
       if (Date.now() - timestamp < CACHE_TTL[ttlKey]) return data;
     } catch { localStorage.removeItem(key); }
   }
@@ -16,7 +18,7 @@ export async function cachedFetch(key, url, ttlKey, parser = (response) => respo
     return data;
   } catch (error) {
     console.warn(`Fetch failed for ${key}, falling back to cache if present:`, error);
-    if (cached) return JSON.parse(cached).data;
+    if (cachedData !== undefined) return cachedData;
     throw error;
   }
 }

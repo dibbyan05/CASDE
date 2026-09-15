@@ -22,9 +22,9 @@ export class SatelliteEngine {
 
   async loadGroup(groupName = 'stations', limit = 60) {
     if (!window.satellite) throw new Error('satellite.js did not load');
-    this.clear();
     const raw = await cachedFetch(`tle_${groupName}`, GROUP_URLS[groupName], 'tle');
     const lines = raw.trim().split(/\r?\n/);
+    this.clear();
     const markerGeo = new THREE.SphereGeometry(0.055, 8, 8);
     const markerMat = new THREE.MeshBasicMaterial({ color: 0xffcc00 });
     for (let i = 0; i < lines.length - 2 && this.satellites.length < limit; i += 3) {
