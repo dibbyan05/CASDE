@@ -12,10 +12,15 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { background: #000010; overflow: hidden; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
 #app { width: 100vw; height: 100vh; position: relative; }
-#app > canvas, #cesium-container { position: absolute; inset: 0; width: 100%; height: 100%; }
+#app > canvas, #cesium-container, #moon-cesium-container { position: absolute; inset: 0; width: 100%; height: 100%; }
 #app canvas { display: block; touch-action: none; }
 #cesium-container { background: #000010; }
-#cesium-container .cesium-widget-credits { display: none !important; }
+#moon-cesium-container { display: none; background: #000010; opacity: 0; transform: scale(1.12); transition: opacity 1.8s ease, transform 1.8s cubic-bezier(.2,.7,.2,1); }
+#moon-cesium-container.is-active { opacity: 1; transform: scale(1); }
+#cesium-container { transition: opacity 1.8s ease, transform 1.8s cubic-bezier(.2,.7,.2,1); }
+#cesium-container.planet-transition-out { opacity: 0; transform: scale(.82); pointer-events: none; }
+#cesium-container.planet-transition-in { opacity: 1; transform: scale(1); }
+#cesium-container .cesium-widget-credits, #moon-cesium-container .cesium-widget-credits { display: none !important; }
 
 #controls {
   position: fixed; top: 66px; left: 18px; width: 254px; max-height: calc(100vh - 84px);
@@ -81,6 +86,7 @@ body { background: #000010; overflow: hidden; font-family: Inter, ui-sans-serif,
 .satellite-card-image { display: block; width: 100%; height: 118px; margin-bottom: 10px; border-radius: 8px; object-fit: cover; }
 #info-card-close { position: absolute; top: 11px; right: 12px; width: 26px; height: 26px; border: 0; border-radius: 7px; background: rgba(255,255,255,.07); color: var(--text); cursor: pointer; font-size: 18px; line-height: 1; }
 #info-card-close:hover { background: rgba(255,255,255,.14); }
+.info-card-action { width: 100%; margin-top: 13px; padding: 9px 10px; border: 1px solid var(--accent); border-radius: 7px; background: linear-gradient(135deg, #177acb, #3556c9); color: #fff; cursor: pointer; font: inherit; }
 
 @media (max-width: 640px) {
   #controls { top: 58px; left: 10px; width: min(254px, calc(100vw - 20px)); max-height: calc(100vh - 68px); }

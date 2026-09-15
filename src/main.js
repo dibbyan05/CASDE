@@ -28,8 +28,13 @@ const starEngine = new StarEngine(scene);
 const skyMap = new SkyMapEngine(scene);
 let mode = 'globe';
 let lastSatUpdate = 0;
+let statusTimer;
 
-function setStatus(message = '') { status.textContent = message; }
+function setStatus(message = '') {
+  clearTimeout(statusTimer);
+  status.textContent = message;
+  if (message) statusTimer = setTimeout(() => { status.textContent = ''; }, 5000);
+}
 function setLocationFromInputs() {
   const lat = Number.parseFloat(document.getElementById('input-lat').value);
   const lon = Number.parseFloat(document.getElementById('input-lon').value);

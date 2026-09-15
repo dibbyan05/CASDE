@@ -74,7 +74,10 @@ export class EarthRenderer {
     this.viewer.scene.globe.dynamicAtmosphereLighting = true;
     // Occlude satellite billboards when they are on the far side of the globe.
     this.viewer.scene.globe.depthTestAgainstTerrain = true;
+    // Cesium's built-in Moon is a true lunar ellipsoid with its bundled surface texture.
+    this.viewer.scene.moon = new Cesium.Moon({ ellipsoid: Cesium.Ellipsoid.MOON, onlySunLighting: true });
     this.viewer.camera.setView({ destination: Cesium.Cartesian3.fromDegrees(0, 15, 25000000) });
+    this.createMoonViewer();
     const cloudLayer = new Cesium.ImageryLayer(new Cesium.SingleTileImageryProvider({
       url: '/assets/textures/earth_clouds.png', rectangle: Cesium.Rectangle.MAX_VALUE
     }), { alpha: 0.35, show: false });
@@ -317,6 +320,40 @@ export class EarthRenderer {
     this.focusedSatellite = null;
   }
 
+  createMoonViewer() {
+    const Cesium = window.Cesium;
+    this.moonContainer = document.createElement('div');
+    this.moonContainer.id = 'moon-cesium-container';
+    document.getElementById('app').appendChild(this.moonContainer);
+    const moonGlobe = new Cesium.Globe(Cesium.Ellipsoid.MOON);
+    moonGlobe.enableLighting = true;
+    moonGlobe.imageryLayers.addImageryProvider(new Cesium.SingleTileImageryProvider({
+      url: '/assets/textures/moon.jpg',
+      rectangle: Cesium.Rectangle.MAX_VALUE
+    }));
+    this.moonViewer = new Cesium.Viewer(this.moonContainer, {
+      globe: moonGlobe, baseLayer: false, animation: false, baseLayerPicker: false, fullscreenButton: false,
+      geocoder: false, homeButton: false, infoBox: false, navigationHelpButton: false,
+      sceneModePicker: false, selectionIndicator: false, timeline: false, shouldAnimate: true
+    });
+    this.moonViewer.scene.skyBox.show = true;
+    this.moonViewer.scene.moon.show = false;
+    this.moonViewer.camera.setView({
+      destination: new Cesium.Cartesian3(0, -7000000, 0),
+      orientation: { heading: 0, pitch: -Cesium.Math.PI_OVER_TWO, roll: 0 }
+    });
+    this.earthFromMoon = this.moonViewer.entities.add({
+      position: new Cesium.Cartesian3(0, 0, 12000000),
+      point: { pixelSize: 10, color: Cesium.Color.DEEPSKYBLUE, outlineColor: Cesium.Color.WHITE, outlineWidth: 1 },
+      label: { text: 'Earth', font: '14px sans-serif', fillColor: Cesium.Color.WHITE, showBackground: true, pixelOffset: new Cesium.Cartesian2(10, -8) },
+      id: { earthFromMoon: true }
+    });
+    const moonHandler = new Cesium.ScreenSpaceEventHandler(this.moonViewer.scene.canvas);
+    moonHandler.setInputAction((click) => {
+      if (this.moonViewer.scene.pick(click.position)?.id?.earthFromMoon) this.showEarthFromMoonInfo();
+    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+  }
+
   stopFollowing() {
     this.clearSatelliteFocus();
     this.selectedSatellite = null;
@@ -341,8 +378,72 @@ export class EarthRenderer {
     document.getElementById('info-card-content').innerHTML =
       '<h3>' + body.name + '</h3><p>Type: Solar-system body</p><p>Distance from Earth: ' +
       distance + ' AU</p><p>Position: live ephemeris</p>' +
-      (facts ? facts.map(([label, value]) => `<p>${label}: ${value}</p>`).join('') : '');
+      (facts ? facts.map(([label, value]) => `<p>${label}: ${value}</p>`).join('') : '') +
+      (body.name === 'Moon' ? '<button id="btn-go-moon" class="info-card-action" type="button">Go to Moon</button>' : '');
     document.getElementById('info-card').style.display = 'block';
+    document.getElementById('btn-go-moon')?.addEventListener('click', () => this.goToMoon());
+  }
+
+  showEarthFromMoonInfo() {
+    document.getElementById('info-card-content').innerHTML = '<h3>Earth</h3><p>Type: Planet</p><p>Viewed from the Moon</p><button id="btn-go-earth" class="info-card-action" type="button">Return to Earth</button>';
+    document.getElementById('info-card').style.display = 'block';
+    document.getElementById('btn-go-earth').addEventListener('click', () => this.returnToEarth());
+  }
+
+  showMoonViewInfo() {
+    document.getElementById('info-card-content').innerHTML = '<h3>Moon</h3><p>Exploration mode</p><p>Use the globe controls to zoom and inspect the lunar surface.</p><button id="btn-return-earth" class="info-card-action" type="button">Return to Earth</button>';
+    document.getElementById('info-card').style.display = 'block';
+    document.getElementById('btn-return-earth').addEventListener('click', () => this.returnToEarth());
+  }
+
+  goToMoon() {
+    const Cesium = window.Cesium;
+    this.showMoonViewInfo();
+    this.viewer.camera.cancelFlight();
+    this.moonViewer.camera.cancelFlight();
+    this.container.classList.add('planet-transition-out');
+    this.moonContainer.style.display = 'block';
+    this.viewer.camera.flyTo({
+      destination: Cesium.Cartesian3.fromDegrees(0, 15, 85000000),
+      orientation: { heading: 0, pitch: -Cesium.Math.PI_OVER_TWO, roll: 0 },
+      duration: 1.8
+    });
+    this.moonViewer.camera.setView({
+      destination: new Cesium.Cartesian3(0, -18000000, 0),
+      orientation: { heading: 0, pitch: -Cesium.Math.PI_OVER_TWO, roll: 0 }
+    });
+    requestAnimationFrame(() => this.moonContainer.classList.add('is-active'));
+    this.moonViewer.camera.flyTo({
+      destination: new Cesium.Cartesian3(0, -5200000, 0),
+      orientation: { heading: 0, pitch: -Cesium.Math.PI_OVER_TWO, roll: 0 },
+      duration: 1.8
+    });
+    window.setTimeout(() => { this.container.style.display = 'none'; }, 1800);
+  }
+
+  returnToEarth() {
+    const Cesium = window.Cesium;
+    document.getElementById('info-card').style.display = 'none';
+    document.getElementById('info-card-content').replaceChildren();
+    this.viewer.camera.cancelFlight();
+    this.moonViewer.camera.cancelFlight();
+    this.container.style.display = 'block';
+    this.container.classList.add('planet-transition-in');
+    this.moonContainer.classList.remove('is-active');
+    this.moonViewer.camera.flyTo({
+      destination: new Cesium.Cartesian3(0, -18000000, 0),
+      orientation: { heading: 0, pitch: -Cesium.Math.PI_OVER_TWO, roll: 0 },
+      duration: 1.8
+    });
+    this.viewer.camera.flyTo({
+      destination: Cesium.Cartesian3.fromDegrees(0, 15, 25000000),
+      orientation: { heading: 0, pitch: -Cesium.Math.PI_OVER_TWO, roll: 0 },
+      duration: 1.8
+    });
+    window.setTimeout(() => {
+      this.moonContainer.style.display = 'none';
+      this.container.classList.remove('planet-transition-out', 'planet-transition-in');
+    }, 1800);
   }
 
   focusCelestialBody(body) {
@@ -388,5 +489,8 @@ export class EarthRenderer {
     if (this.solarSystemPoints) this.solarSystemPoints.show = show;
     if (this.solarSystemLabels) this.solarSystemLabels.show = show;
   }
-  setVisible(visible) { this.container.style.display = visible ? 'block' : 'none'; }
+  setVisible(visible) {
+    this.container.style.display = visible ? 'block' : 'none';
+    if (!visible) this.moonContainer.style.display = 'none';
+  }
 }
