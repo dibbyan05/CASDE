@@ -8,6 +8,7 @@ const GROUP_URLS = {
   gps: 'https://celestrak.org/NORAD/elements/gp.php?GROUP=gps-ops&FORMAT=tle',
   weather: 'https://celestrak.org/NORAD/elements/gp.php?GROUP=weather&FORMAT=tle'
 };
+const STARLINK_FALLBACK_URL = 'https://tle.ivanstanojevic.me/api/tle/?search=STARLINK';
 
 const SATELLITE_ICON_URL = '/assets/icons/fa-satellite.svg';
 const SATELLITE_CARD_IMAGES = {
@@ -22,7 +23,18 @@ export class SatelliteEngine {
 
   async loadGroup(groupName = 'stations', limit = 60) {
     if (!window.satellite) throw new Error('satellite.js did not load');
-    const raw = await cachedFetch(`tle_${groupName}`, GROUP_URLS[groupName], 'tle');
+    let raw;
+    try {
+      raw = await cachedFetch(`tle_${groupName}`, GROUP_URLS[groupName], 'tle', undefined, {
+        suppressWarning: groupName === 'starlink'
+      });
+    } catch (error) {
+      if (groupName !== 'starlink') throw error;
+      raw = await cachedFetch('tle_starlink_fallback', STARLINK_FALLBACK_URL, 'tle', async (response) => {
+        const payload = await response.json();
+        return payload.member.map(({ name, line1, line2 }) => `${name}\n${line1}\n${line2}`).join('\n');
+      });
+    }
     const lines = raw.trim().split(/\r?\n/);
     this.clear();
     const markerGeo = new THREE.SphereGeometry(0.055, 8, 8);
