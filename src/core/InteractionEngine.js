@@ -31,7 +31,10 @@ export class InteractionEngine {
   }
 
   showSatelliteInfo(sat) {
-    this.content.innerHTML = `<h3>${sat.name}</h3><p>Type: Satellite</p><p>Altitude: ${sat.altitudeKm?.toFixed(0) ?? '—'} km</p><p>Lat/Lon: ${sat.latitude?.toFixed(2) ?? '—'}°, ${sat.longitude?.toFixed(2) ?? '—'}°</p>`;
+    const image = sat.imageUrl
+      ? `<img class="satellite-card-image" src="${sat.imageUrl}" alt="${sat.type || 'Satellite'} satellite" />`
+      : '';
+    this.content.innerHTML = `${image}<h3>${sat.name}</h3><p>Type: Satellite</p><p>Altitude: ${sat.altitudeKm?.toFixed(0) ?? '—'} km</p><p>Lat/Lon: ${sat.latitude?.toFixed(2) ?? '—'}°, ${sat.longitude?.toFixed(2) ?? '—'}°</p>`;
     this.showCard();
   }
 

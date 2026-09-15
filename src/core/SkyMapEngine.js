@@ -23,7 +23,8 @@ export class SkyMapEngine {
   async loadStars() {
     const response = await fetch('/src/data/hygdata.json');
     if (!response.ok) throw new Error(`Sky-map catalog unavailable (HTTP ${response.status})`);
-    this.stars = await response.json();
+    // The catalog includes the Sun as “Sol”; it is not rendered as a background star.
+    this.stars = (await response.json()).filter((star) => star.name !== 'Sol');
   }
 
   async loadConstellations() {

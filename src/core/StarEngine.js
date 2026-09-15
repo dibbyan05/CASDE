@@ -6,7 +6,8 @@ export class StarEngine {
   async loadStars() {
     const response = await fetch('/src/data/hygdata.json');
     if (!response.ok) throw new Error(`Star catalog unavailable (HTTP ${response.status})`);
-    this.starsData = await response.json();
+    // The catalog includes the Sun as “Sol”; it is not a background star in this view.
+    this.starsData = (await response.json()).filter((star) => star.name !== 'Sol');
     const positions = [];
     const radius = 400;
     this.starsData.forEach((star) => {
